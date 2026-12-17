@@ -1,5 +1,6 @@
 package cl.biosur.usuarios.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -32,6 +33,16 @@ public class Usuario {
 
     @Column(nullable = false)
     private boolean activo = true;
+
+    @JsonIgnore
+    @Column(name = "password_hash", length = 255)
+    private String passwordHash;
+
+    @Column(length = 30)
+    private String telefono;
+
+    @Column(name = "zona_operativa", length = 80)
+    private String zonaOperativa;
 
     public Usuario() {
     }
@@ -73,5 +84,29 @@ public class Usuario {
 
     public void setActivo(boolean activo) {
         this.activo = activo;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public String getTelefono() {
+        return telefono;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public String getZonaOperativa() {
+        return zonaOperativa;
+    }
+
+    public void setZonaOperativa(String zonaOperativa) {
+        this.zonaOperativa = zonaOperativa;
     }
 }

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor en vivo — ms-servicios (Biosur Terreno)</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #171d27;
+      --border: #2a3446;
+      --text: #e6edf3;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --blue: #3b82f6;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.84rem;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+    .dot.err { background: var(--err); box-shadow: 0 0 8px var(--err); }
+    .btn {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background: #131822;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge.FIN { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .badge.PRO { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+    .badge.PEN { background: rgba(245, 158, 11, 0.16); color: #fde68a; }
+    .empty {
+      padding: 36px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .mono { font-family: Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Monitor en vivo — ms-servicios (H2 persistente)</h1>
+        <div class="sub">Consulta automática cada 2 segundos a <code>GET /api/servicios</code> · sin recargar la página</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div class="status-bar">
+          <span class="dot" id="dot"></span>
+          <span id="statusText">Conectado · 0 registros</span>
+          <span id="lastUpdate" style="color:var(--muted);"></span>
+        </div>
+        <button class="btn" onclick="cargar()">Actualizar ahora</button>
+      </div>
+    </header>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Fecha / Hora</th>
+            <th>Tipo</th>
+            <th>Estado</th>
+            <th>Supervisor</th>
+            <th>Horas</th>
+            <th>Costo (CLP)</th>
+            <th>Descripción</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="8" class="empty">Cargando registros desde ms-servicios…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const fmt = (n) => Number(n || 0).toLocaleString("es-CL").replace(/\./g, " ");
+
+    function badgeEstado(estado) {
+      if (estado === "FINALIZADO") return '<span class="badge FIN">Finalizado</span>';
+      if (estado === "EN_PROCESO") return '<span class="badge PRO">En faena</span>';
+      return '<span class="badge PEN">Pendiente</span>';
+    }
+
+    async function cargar() {
+      const dot = document.getElementById("dot");
+      const statusText = document.getElementById("statusText");
+      const lastUpdate = document.getElementById("lastUpdate");
+      const tbody = document.getElementById("tbody");
+
+      try {
+        const res = await fetch("/api/servicios", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        dot.className = "dot";
+        statusText.textContent = `Conectado · ${data.length} registro${data.length === 1 ? "" : "s"}`;
+        lastUpdate.textContent = "(" + new Date().toLocaleTimeString("es-CL") + ")";
+
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty">No hay faenas registradas aún en H2. Crea una desde el teléfono y aparecerá aquí en 2 segundos.</td></tr>';
+          return;
+        }
+
+        const ordenados = [...data].sort((a, b) => (b.id || 0) - (a.id || 0));
+        tbody.innerHTML = ordenados.map(s => `
+          <tr>
+            <td class="mono">#${s.id}</td>
+            <td class="mono">${s.fecha || ""}<br><span style="color:var(--muted);font-size:0.78rem;">${s.horaInicio || ""}</span></td>
+            <td>${s.tipoServicio || ""}</td>
+            <td>${badgeEstado(s.estado)}</td>
+            <td>${s.supervisor || ""}</td>
+            <td class="mono">${s.horasTrabajadas ?? 0} h</td>
+            <td class="mono">${fmt(s.costoEstimado)} CLP</td>
+            <td>${(s.descripcion || "").replace(/</g, "&lt;")}</td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        dot.className = "dot err";
+        statusText.textContent = "Sin conexión con ms-servicios";
+      }
+    }
+
+    cargar();
+    setInterval(cargar, 2000);
+  </script>
+</body>
+</html>

@@ -12,12 +12,20 @@ public class LoginRequest {
 
     private String nombre;
 
+    private String password;
+
     public LoginRequest() {
     }
 
     public LoginRequest(String email, String nombre) {
         this.email = email;
         this.nombre = nombre;
+    }
+
+    public LoginRequest(String email, String nombre, String password) {
+        this.email = email;
+        this.nombre = nombre;
+        this.password = password;
     }
 
     public String getEmail() {
@@ -34,5 +42,13 @@ public class LoginRequest {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
     }
 }
